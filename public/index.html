@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Atlas — Personal Manager & Second Brain</title>
+  <link rel="icon" type="image/png" href="/assets/atlas-icon.png" />
+  <link rel="stylesheet" href="/css/atlas.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Quiet Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8.5"></circle>
+            <path d="M12 7v5l3.2 2"></path>
+          </svg>
+        </span>
+        <div class="brand-copy">
+          <h1 class="brand-title">Atlas</h1>
+          <span class="brand-subtitle" id="todayDateLabel">Personal manager</span>
+        </div>
+
+        <button type="button" id="btnConnections" class="conn-chip" popovertarget="connectionsPopover" title="Gemini, Google Calendar & Telegram status">
+          <span class="conn-dot" id="connDot"></span>
+          <span id="connLabel">Syncing</span>
+        </button>
+      </div>
+
+      <div id="connectionsPopover" popover="auto" class="conn-popover">
+        <div class="popover-row">
+          <span>AI Engine</span>
+          <strong id="popAiStatus">Checking</strong>
+        </div>
+        <div class="popover-row">
+          <span>Google Calendar</span>
+          <strong id="popCalStatus">Local</strong>
+        </div>
+        <div class="popover-row">
+          <span>Telegram Bot</span>
+          <strong id="popTgStatus">Off</strong>
+        </div>
+        <div class="popover-actions">
+          <button type="button" id="btnConnectGoogle" class="btn-small btn-accent">Connect Google</button>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" id="btnToggleLeft" class="btn-ghost btn-rail-toggle" title="Toggle Calendar & Notes panel">Schedule</button>
+        <button type="button" id="btnToggleRight" class="btn-ghost btn-rail-toggle" title="Toggle Daily Brief panel">Daily Brief</button>
+        <span class="divider-v" aria-hidden="true"></span>
+        <button type="button" id="btnExportMenu" class="btn-ghost" popovertarget="exportPopover" title="Export personal memory, notes, and calendar">Export</button>
+        <button type="button" id="btnSettings" class="btn-ghost" title="Atlas settings & integrations">Settings</button>
+        <button type="button" id="btnThemeToggle" class="btn-ghost" title="Switch between Sunlit Paper and Matte Ceramic Dusk">Dusk</button>
+        <button type="button" id="btnMorningBrief" class="btn-ghost">Brief me</button>
+        <button type="button" id="btnClearChat" class="btn-ghost">Clear</button>
+      </div>
+
+      <div id="exportPopover" popover="auto" class="conn-popover export-popover">
+        <div class="export-popover-title">Export Your Second Brain</div>
+        <a class="export-link" href="/api/export?scope=all&format=md" download>Full Workspace Report (.md)</a>
+        <a class="export-link" href="/api/export?scope=all&format=json" download>Complete JSON Backup (.json)</a>
+        <a class="export-link" href="/api/export?scope=memory&format=md" download>Personal Memory Only (.md)</a>
+        <a class="export-link" href="/api/export?scope=notes&format=md" download>Sticky Notes &amp; Details (.md)</a>
+        <a class="export-link" href="/api/export?scope=calendar&format=md" download>Calendar Schedule (.md)</a>
+      </div>
+    </header>
+
+    <!-- Mobile Pane Switcher (< 1060px) -->
+    <nav class="mobile-nav" aria-label="Workspace sections">
+      <button type="button" class="mobile-nav-btn is-active" data-pane="center">Chat</button>
+      <button type="button" class="mobile-nav-btn" data-pane="left">Calendar & Notes</button>
+      <button type="button" class="mobile-nav-btn" data-pane="right">Daily Brief</button>
+    </nav>
+
+    <!-- 3-Pane Editorial Workbench -->
+    <main class="workbench" id="workbench">
+      <!-- LEFT RAIL: Full-Month Calendar & Tactile Sticky-Note Board -->
+      <aside class="pane pane-left" data-pane-name="left" aria-label="Schedule and notes">
+        <div class="tablist" role="tablist" aria-label="Schedule and notes views" data-active-index="0">
+          <button type="button" role="tab" id="tabCalendar" aria-selected="true" class="tab-btn">Calendar</button>
+          <button type="button" role="tab" id="tabNotes" aria-selected="false" class="tab-btn">Notes & Memory</button>
+        </div>
+
+        <!-- Full-Month Calendar Tab (Clean Current Month + Upcoming Schedule) -->
+        <section role="tabpanel" id="panelCalendar" aria-labelledby="tabCalendar" class="tabpanel">
+          <div class="panel-inner scroll-area cal-panel-scroll">
+            <div class="month-nav">
+              <strong id="monthLabel" class="month-title">December 2026</strong>
+              <div class="month-nav-btns">
+                <button type="button" id="btnPrevMonth" class="btn-tiny" aria-label="Previous month">&lt;</button>
+                <button type="button" id="btnTodayMonth" class="btn-tiny">Today</button>
+                <button type="button" id="btnNextMonth" class="btn-tiny" aria-label="Next month">&gt;</button>
+              </div>
+            </div>
+
+            <div class="month-weekdays" aria-hidden="true">
+              <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+            </div>
+            <div class="month-grid" id="monthGrid" aria-label="Monthly calendar"></div>
+
+            <div class="day-agenda-bar">
+              <span>Upcoming</span>
+              <span id="calConnectionHint" class="muted-meta">Local</span>
+            </div>
+
+            <div id="calendarList" class="hairline-list"></div>
+          </div>
+        </section>
+
+        <!-- Notes & Memory Tab (Read-Only Second Brain Managed by Chat & PDF/Photo Drops) -->
+        <section role="tabpanel" id="panelNotes" aria-labelledby="tabNotes" class="tabpanel" hidden>
+          <div class="panel-inner">
+            <div class="scroll-area notes-board-scroll">
+              <div class="section-head">
+                <span>Notes</span>
+                <span id="notesCountMeta" class="muted-meta">0</span>
+              </div>
+
+              <!-- 1-2 tactile warm paper sticky sheets managed by Atlas -->
+              <div id="activeNotesBoard" class="sticky-board"></div>
+
+              <div id="tuckedNotesHeader" class="section-head" hidden>
+                <span>More Notes</span>
+                <span class="muted-meta">Click to view</span>
+              </div>
+              <div id="tuckedNotesList" class="tucked-stack"></div>
+
+              <div class="section-head memory-head">
+                <span>Memory</span>
+                <span id="memoryCountMeta" class="muted-meta">0</span>
+              </div>
+
+              <div id="memoryList" class="hairline-list"></div>
+            </div>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER CANVAS: Serene Chat + Streaming + Send Lock + PDF / Photo Upload -->
+      <section class="pane pane-center is-mobile-active" id="centerDropZone" data-pane-name="center" aria-label="Atlas conversation">
+        <div id="chatMessages" class="chat-feed scroll-area" aria-live="polite"></div>
+
+        <div class="composer-dock">
+          <div class="quick-prompts" id="quickPrompts" aria-label="Suggested prompts">
+            <button type="button" class="starter-link" data-prompt="Give me a crisp brief on my schedule today and the top summarized headlines.">Today's brief</button>
+            <button type="button" class="starter-link" id="btnTriggerUploadPrompt">Upload PDF timetable or photo</button>
+            <button type="button" class="starter-link" data-prompt="What do you remember about me and my saved notes?">Review memory</button>
+          </div>
+
+          <div id="attachmentTray" class="attachment-tray" hidden></div>
+
+          <form id="chatForm" class="pill-composer">
+            <input type="file" id="fileInput" accept="application/pdf,image/*" multiple hidden />
+            <button type="button" id="btnAttach" class="attach-btn" title="Attach PDF timetable or photo" aria-label="Attach PDF or photo">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+                <path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+              </svg>
+            </button>
+            <textarea
+              id="chatInput"
+              rows="1"
+              placeholder="Message Atlas, or drop a PDF / photo here..."
+              aria-label="Message Atlas"
+            ></textarea>
+            <div class="composer-controls">
+              <button type="submit" id="btnSend" class="send-btn" title="Send message" aria-label="Send message">
+                <svg id="iconSend" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                  <path d="M12 19V5M5 12l7-7 7 7"></path>
+                </svg>
+                <svg id="iconStop" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" hidden>
+                  <rect x="6" y="6" width="12" height="12" rx="2"></rect>
+                </svg>
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- RIGHT RAIL: Concise Daily Brief & Small Clickable Summarized Headlines -->
+      <aside class="pane pane-right" data-pane-name="right" aria-label="Daily brief">
+        <div class="rail-header-single">
+          <span class="rail-title-single">Daily Brief</span>
+          <div class="panel-btn-row">
+            <button type="button" id="btnRefreshNews" class="btn-link">Refresh</button>
+            <button type="button" id="btnDigestInChat" class="btn-tiny">Unpack all</button>
+          </div>
+        </div>
+
+        <div class="panel-inner brief-panel-inner">
+          <div id="todaySummaryCard" class="brief-summary-box">
+            <div class="brief-summary-label">Today at a glance</div>
+            <p id="todaySummaryText" class="brief-summary-text">Checking schedule and top stories...</p>
+          </div>
+
+          <div class="section-head">
+            <span>Summarized Headlines</span>
+            <span id="newsUpdatedMeta" class="muted-meta">Click to explore</span>
+          </div>
+
+          <div id="newsList" class="hairline-list scroll-area"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Settings Dialog (Normal Desktop & Integration Settings) -->
+  <dialog id="settingsDialog" class="settings-dialog" closedby="any" aria-labelledby="settingsHeading">
+    <form id="settingsForm" class="settings-shell">
+      <div class="settings-header">
+        <strong id="settingsHeading" class="settings-title">Atlas Settings</strong>
+        <button type="button" id="btnCloseSettings" class="btn-ghost">Close</button>
+      </div>
+
+      <div class="settings-body scroll-area">
+        <section class="settings-section">
+          <h3 class="settings-section-title">General</h3>
+          <label class="settings-field">
+            <span>Timezone</span>
+            <input type="text" id="setTimezone" placeholder="Asia/Kolkata" />
+          </label>
+          <label class="settings-field">
+            <span>Daily Brief Topics (comma-separated)</span>
+            <input type="text" id="setNewsTopics" placeholder="technology, ai, science, world, india" />
+          </label>
+        </section>
+
+        <section id="settingsDesktopGroup" class="settings-section" hidden>
+          <h3 class="settings-section-title">Desktop App</h3>
+          <label class="settings-check">
+            <input type="checkbox" id="setOpenAtLogin" />
+            <span>Launch Atlas automatically when Windows starts</span>
+          </label>
+          <label class="settings-check">
+            <input type="checkbox" id="setMinimizeToTray" />
+            <span>Keep Atlas running in system tray when closed</span>
+          </label>
+          <div class="settings-inline-row">
+            <button type="button" id="btnCreateShortcut" class="btn-tiny">Pin Desktop Shortcut</button>
+            <span id="shortcutStatus" class="muted-meta"></span>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="settings-section-title">Gemini AI</h3>
+          <div class="settings-inline-row">
+            <span class="muted-meta">Status</span>
+            <strong id="setGeminiStatus" class="settings-status-badge">Checking</strong>
+          </div>
+          <label class="settings-field">
+            <span>Update Gemini API Key (leave blank to keep current)</span>
+            <input type="password" id="setGeminiKey" autocomplete="off" placeholder="AIza..." />
+          </label>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="settings-section-title">Google Calendar</h3>
+          <div class="settings-inline-row">
+            <span id="setGoogleStatus" class="muted-meta">Local mode</span>
+            <div class="panel-btn-row">
+              <button type="button" id="btnSettingsGoogleConnect" class="btn-tiny btn-add-soft">Connect Google</button>
+              <button type="button" id="btnSettingsGoogleDisconnect" class="btn-tiny" hidden>Disconnect</button>
+            </div>
+          </div>
+        </section>
+
+        <section class="settings-section">
+          <h3 class="settings-section-title">Telegram Sync</h3>
+          <label class="settings-check">
+            <input type="checkbox" id="setTelegramEnabled" />
+            <span>Enable two-way Telegram bot sync</span>
+          </label>
+          <label class="settings-field">
+            <span>Owner Chat ID</span>
+            <input type="text" id="setTelegramOwnerId" placeholder="Numeric Telegram user ID" />
+          </label>
+          <label class="settings-field">
+            <span>Update Bot Token (leave blank to keep current)</span>
+            <input type="password" id="setTelegramToken" autocomplete="off" placeholder="123456:ABC..." />
+          </label>
+        </section>
+      </div>
+
+      <div class="settings-footer">
+        <span id="settingsSaveStatus" class="muted-meta"></span>
+        <div class="panel-btn-row">
+          <button type="button" id="btnCancelSettings" class="btn-ghost">Cancel</button>
+          <button type="submit" class="btn-accent">Save Settings</button>
+        </div>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/js/atlas.js" defer></script>
+</body>
+</html>

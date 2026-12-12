@@ -1,0 +1,19 @@
+{
+  "name": "atlas-personal-manager",
+  "version": "2.0.0",
+  "description": "Atlas - Personal Manager & Second Brain Desktop App (Monthly Calendar, Sticky Notes, Memory, PDF/Photo Reader, Daily Brief & Telegram Sync)",
+  "type": "module",
+  "main": "src/index.ts",
+  "scripts": {
+    "start": "tsx src/index.ts",
+    "app": "electron electron/main.cjs",
+    "dev": "tsx watch src/index.ts",
+    "test": "node --experimental-strip-types --test tests/**/*.test.ts"
+  },
+  "dependencies": {
+    "tsx": "^4.21.0"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0"
+  }
+}
