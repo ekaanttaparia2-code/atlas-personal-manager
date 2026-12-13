@@ -1,19 +1,56 @@
 const path = require('node:path');
 const fs = require('node:fs');
 const { pathToFileURL } = require('node:url');
-const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage } = require('electron');
+const { app, BrowserWindow, Tray, Menu, ipcMain, shell, nativeImage, globalShortcut } = require('electron');
 
 const ROOT_DIR = path.resolve(__dirname, '..');
 const ICON_ICO = path.join(ROOT_DIR, 'public', 'assets', 'atlas-icon.ico');
 const ICON_PNG = path.join(ROOT_DIR, 'public', 'assets', 'atlas-icon.png');
+const START_HIDDEN = process.argv.includes('--background') || process.argv.includes('--hidden');
 
 let mainWindow = null;
 let tray = null;
 let atlasRuntime = null;
 let isQuitting = false;
+let activeShortcut = 'Ctrl+Alt+A';
 
 function prefsPath() {
   return path.join(app.getPath('userData'), 'desktop-prefs.json');
+}
+
+function startupShortcutPath() {
+  if (process.platform !== 'win32') return null;
+  return path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Atlas.lnk');
+}
+
+function syncStartupShortcut(enabled) {
+  if (process.platform === 'win32') {
+    const linkPath = startupShortcutPath();
+    if (linkPath) {
+      try {
+        if (enabled) {
+          shell.writeShortcutLink(linkPath, 'create', {
+            target: process.execPath,
+            args: `"${path.join(ROOT_DIR, 'electron', 'main.cjs')}" --background`,
+            cwd: ROOT_DIR,
+            icon: ICON_ICO,
+            iconIndex: 0,
+            description: 'Atlas Personal Manager (Background Tray)'
+          });
+        } else if (fs.existsSync(linkPath)) {
+          fs.unlinkSync(linkPath);
+        }
+      } catch {}
+    }
+    return;
+  }
+  try {
+    app.setLoginItemSettings({
+      openAtLogin: enabled,
+      path: process.execPath,
+      args: [path.join(ROOT_DIR, 'electron', 'main.cjs'), '--background']
+    });
+  } catch {}
 }
 
 function loadDesktopPrefs() {
@@ -21,30 +58,29 @@ function loadDesktopPrefs() {
     if (fs.existsSync(prefsPath())) {
       const parsed = JSON.parse(fs.readFileSync(prefsPath(), 'utf-8'));
       return {
-        openAtLogin: Boolean(parsed.openAtLogin),
-        minimizeToTray: parsed.minimizeToTray !== false
+        openAtLogin: parsed.openAtLogin !== false,
+        minimizeToTray: parsed.minimizeToTray !== false,
+        shortcut: activeShortcut
       };
     }
   } catch {}
-  return { openAtLogin: false, minimizeToTray: true };
+  return { openAtLogin: true, minimizeToTray: true, shortcut: activeShortcut };
 }
 
 function saveDesktopPrefs(prefs) {
   const next = {
     openAtLogin: Boolean(prefs?.openAtLogin),
-    minimizeToTray: Boolean(prefs?.minimizeToTray)
+    minimizeToTray: Boolean(prefs?.minimizeToTray),
+    shortcut: activeShortcut
   };
   try {
     fs.mkdirSync(path.dirname(prefsPath()), { recursive: true });
-    fs.writeFileSync(prefsPath(), JSON.stringify(next, null, 2), 'utf-8');
-  } catch {}
-  try {
-    app.setLoginItemSettings({
+    fs.writeFileSync(prefsPath(), JSON.stringify({
       openAtLogin: next.openAtLogin,
-      path: process.execPath,
-      args: [path.join(ROOT_DIR, 'electron', 'main.cjs')]
-    });
+      minimizeToTray: next.minimizeToTray
+    }, null, 2), 'utf-8');
   } catch {}
+  syncStartupShortcut(next.openAtLogin);
   return next;
 }
 
@@ -65,23 +101,48 @@ function createDesktopShortcut() {
   return ok ? { ok: true, path: linkPath } : { ok: false, error: 'Failed to write shortcut' };
 }
 
+function showWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+function toggleWindow() {
+  if (!mainWindow) return;
+  if (mainWindow.isVisible() && mainWindow.isFocused()) {
+    mainWindow.hide();
+  } else {
+    showWindow();
+  }
+}
+
+function registerHotkey() {
+  const candidates = [
+    { accelerator: 'CommandOrControl+Alt+A', label: 'Ctrl+Alt+A' },
+    { accelerator: 'Alt+Shift+A', label: 'Alt+Shift+A' }
+  ];
+  for (const item of candidates) {
+    try {
+      if (globalShortcut.register(item.accelerator, toggleWindow)) {
+        activeShortcut = item.label;
+        return;
+      }
+    } catch {}
+  }
+  activeShortcut = 'Tray icon click';
+}
+
 function setupTray() {
   if (tray) return;
   const img = fs.existsSync(ICON_PNG)
     ? nativeImage.createFromPath(ICON_PNG).resize({ width: 16, height: 16 })
     : nativeImage.createEmpty();
   tray = new Tray(img);
-  tray.setToolTip('Atlas Personal Manager');
-
-  const showWindow = () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
-  };
+  tray.setToolTip(`Atlas Personal Manager (${activeShortcut})`);
 
   tray.setContextMenu(Menu.buildFromTemplate([
-    { label: 'Open Atlas', click: showWindow },
+    { label: `Show / Hide Atlas (${activeShortcut})`, click: toggleWindow },
     { type: 'separator' },
     {
       label: 'Quit Atlas',
@@ -93,7 +154,7 @@ function setupTray() {
   ]));
 
   tray.on('double-click', showWindow);
-  tray.on('click', showWindow);
+  tray.on('click', toggleWindow);
 }
 
 function isAllowedAppUrl(rawUrl, baseOrigin) {
@@ -105,7 +166,7 @@ function isAllowedAppUrl(rawUrl, baseOrigin) {
   }
 }
 
-function createWindow(appUrl) {
+function createWindow(appUrl, showImmediately) {
   const baseOrigin = new URL(appUrl).origin;
   const iconOpt = fs.existsSync(ICON_ICO) ? ICON_ICO : (fs.existsSync(ICON_PNG) ? ICON_PNG : undefined);
 
@@ -114,6 +175,7 @@ function createWindow(appUrl) {
     height: 840,
     minWidth: 940,
     minHeight: 620,
+    show: showImmediately,
     title: 'Atlas — Personal Manager',
     backgroundColor: '#f4eee3',
     icon: iconOpt,
@@ -180,29 +242,33 @@ if (!gotLock) {
 } else {
   app.setAppUserModelId('com.atlas.personalmanager');
 
-  app.on('second-instance', () => {
-    if (!mainWindow) return;
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.show();
-    mainWindow.focus();
+  app.on('second-instance', (_event, argv) => {
+    if (Array.isArray(argv) && (argv.includes('--background') || argv.includes('--hidden'))) {
+      return;
+    }
+    showWindow();
   });
 
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null);
+
+    const initialPrefs = loadDesktopPrefs();
+    syncStartupShortcut(initialPrefs.openAtLogin);
 
     ipcMain.handle('atlas:get-prefs', () => loadDesktopPrefs());
     ipcMain.handle('atlas:set-prefs', (_evt, prefs) => saveDesktopPrefs(prefs));
     ipcMain.handle('atlas:create-shortcut', () => createDesktopShortcut());
 
     atlasRuntime = await bootBackend();
+    registerHotkey();
     setupTray();
-    createWindow(atlasRuntime.url);
+    createWindow(atlasRuntime.url, !START_HIDDEN);
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0 && atlasRuntime) {
-        createWindow(atlasRuntime.url);
-      } else if (mainWindow) {
-        mainWindow.show();
+        createWindow(atlasRuntime.url, true);
+      } else {
+        showWindow();
       }
     });
   });
@@ -212,6 +278,10 @@ if (!gotLock) {
     if (!prefs.minimizeToTray || isQuitting) {
       app.quit();
     }
+  });
+
+  app.on('will-quit', () => {
+    globalShortcut.unregisterAll();
   });
 
   app.on('before-quit', async (event) => {

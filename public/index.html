@@ -231,12 +231,16 @@
           <h3 class="settings-section-title">Desktop App</h3>
           <label class="settings-check">
             <input type="checkbox" id="setOpenAtLogin" />
-            <span>Launch Atlas automatically when Windows starts</span>
+            <span>Launch Atlas silently in tray when Windows starts</span>
           </label>
           <label class="settings-check">
             <input type="checkbox" id="setMinimizeToTray" />
             <span>Keep Atlas running in system tray when closed</span>
           </label>
+          <div class="settings-inline-row">
+            <span class="muted-meta">Global shortcut</span>
+            <strong id="setHotkeyLabel" class="settings-status-badge">Ctrl+Alt+A</strong>
+          </div>
           <div class="settings-inline-row">
             <button type="button" id="btnCreateShortcut" class="btn-tiny">Pin Desktop Shortcut</button>
             <span id="shortcutStatus" class="muted-meta"></span>

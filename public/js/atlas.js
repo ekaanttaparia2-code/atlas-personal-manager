@@ -1318,6 +1318,8 @@ class AtlasWorkspaceApp {
         const prefs = await window.atlasDesktop.getDesktopPrefs();
         if (this.setOpenAtLogin) this.setOpenAtLogin.checked = Boolean(prefs?.openAtLogin);
         if (this.setMinimizeToTray) this.setMinimizeToTray.checked = Boolean(prefs?.minimizeToTray);
+        const hotkeyEl = document.getElementById('setHotkeyLabel');
+        if (hotkeyEl && prefs?.shortcut) hotkeyEl.textContent = prefs.shortcut;
       } catch {}
     }
 

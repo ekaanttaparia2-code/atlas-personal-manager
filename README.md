@@ -4,7 +4,7 @@ Atlas is a local-first desktop personal manager and second brain built with **No
 
 ## Core Capabilities
 
-- **Standalone Electron Desktop App & System Tray**: Runs in its own desktop window with a custom taskbar/tray icon, single-instance lock, external OAuth/link handling, and optional launch-at-login & minimize-to-tray (`electron/main.cjs`, `Atlas.cmd`).
+- **Standalone Electron Desktop App & System Tray**: Runs quietly in the Windows system tray on boot (`--background`) with a global **`Ctrl + Alt + A`** toggle shortcut, custom taskbar/tray icon, single-instance lock, external OAuth/link handling, and desktop Settings (`electron/main.cjs`, `Atlas.cmd`).
 - **Multimodal PDF & Photo Ingestion**: Drag, paste, or upload PDFs (timetables, syllabi, schedules) and photos via web chat or Telegram. Extracts events directly into your calendar, saves structured sticky notes, and remembers personal details (`src/core/ai/llmClient.ts`).
 - **Monthly Calendar + Upcoming Schedule**: Full-month grid with readable multi-line exam/event tags, `< Today >` month navigation, and chronological **Upcoming** schedule (`public/js/atlas.js`), backed by Google Calendar OAuth2 with local JSON fallback (`src/core/integrations/googleCalendarService.ts`).
 - **Second-Brain Notes & Personal Memory**: Always-in-context personal memories and pinned/tucked paper sheets automatically updated from chat and PDFs (`src/core/stores/memoryStore.ts`, `src/core/agent/atlasAgent.ts`).
