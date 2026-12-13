@@ -33,6 +33,7 @@ class AtlasWorkspaceApp {
     this.bindTabs();
     this.bindEvents();
     this.bindSettingsDialog();
+    this.bindSetupGate();
     this.renderTodayHeader();
     this.renderMonthGrid();
     this.connectSse();
@@ -98,6 +99,12 @@ class AtlasWorkspaceApp {
     this.setTelegramOwnerId = document.getElementById('setTelegramOwnerId');
     this.setTelegramToken = document.getElementById('setTelegramToken');
     this.settingsSaveStatus = document.getElementById('settingsSaveStatus');
+
+    this.setupGateDialog = document.getElementById('setupGateDialog');
+    this.setupGateForm = document.getElementById('setupGateForm');
+    this.gateGeminiKey = document.getElementById('gateGeminiKey');
+    this.gateTimezone = document.getElementById('gateTimezone');
+    this.gateStatus = document.getElementById('gateStatus');
   }
 
   applyTheme(theme) {
@@ -584,6 +591,12 @@ class AtlasWorkspaceApp {
     if (this.popCalStatus) this.popCalStatus.textContent = calOk ? (st.googleCalendar.email || 'Connected') : 'Local';
     if (this.popTgStatus) this.popTgStatus.textContent = tgOk ? 'Synced' : 'Off';
     if (this.btnConnectGoogle) this.btnConnectGoogle.textContent = calOk ? 'Reconnect' : 'Connect Google';
+
+    if (!hasAi && this.setupGateDialog && !this.setupGateDialog.open && !this.settingsDialog?.open) {
+      this.openSetupGate();
+    } else if (hasAi && this.setupGateDialog?.open) {
+      this.setupGateDialog.close();
+    }
   }
 
   renderCalendar() {
@@ -1065,6 +1078,10 @@ class AtlasWorkspaceApp {
 
   async sendChatMessage(text, attachments = []) {
     if (this.isSending) return;
+    if (!this.state.status?.providers?.gemini) {
+      this.openSetupGate();
+      return;
+    }
     const clean = (text || '').trim() || (attachments.length > 0 ? 'Read the attached file and organize any timetable events, office details, or notes for me.' : '');
     if (!clean) return;
 
@@ -1326,6 +1343,54 @@ class AtlasWorkspaceApp {
     if (!this.settingsDialog.open) {
       this.settingsDialog.showModal();
     }
+  }
+
+  bindSetupGate() {
+    if (!this.setupGateDialog || !this.setupGateForm) return;
+
+    // Prevent Esc dismiss while Gemini API key is still missing
+    this.setupGateDialog.addEventListener('cancel', (e) => {
+      if (!this.state.status?.providers?.gemini) e.preventDefault();
+    });
+
+    this.setupGateForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const key = this.gateGeminiKey?.value.trim() || '';
+      if (key.length < 15) {
+        if (this.gateStatus) this.gateStatus.textContent = 'Please paste a valid Gemini API key.';
+        this.gateGeminiKey?.focus();
+        return;
+      }
+
+      if (this.gateStatus) this.gateStatus.textContent = 'Saving key...';
+      const tz = this.gateTimezone?.value.trim() || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+
+      const res = await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ geminiApiKey: key, timezone: tz })
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.hasGeminiKey) {
+          if (this.gateGeminiKey) this.gateGeminiKey.value = '';
+          await this.loadWorkspace();
+          if (this.setupGateDialog.open) this.setupGateDialog.close();
+          return;
+        }
+      }
+      if (this.gateStatus) this.gateStatus.textContent = 'Could not save key. Please try again.';
+    });
+  }
+
+  openSetupGate() {
+    if (!this.setupGateDialog || this.setupGateDialog.open) return;
+    if (this.gateTimezone && !this.gateTimezone.value) {
+      this.gateTimezone.value = this.state.status?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Kolkata';
+    }
+    this.setupGateDialog.showModal();
+    this.gateGeminiKey?.focus();
   }
 }
 

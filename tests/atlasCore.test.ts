@@ -242,7 +242,7 @@ describe('Atlas Personal Manager v2 — Gemini PDF/Photo Reader & 3-Pane Daily B
         assert.strictEqual(jsonData.notes.length, 1);
         assert.strictEqual(jsonData.calendar.length, 1);
 
-        assert.ok(html.includes('btnSettings') && html.includes('settingsDialog') && html.includes('/assets/atlas-icon.png'));
+        assert.ok(html.includes('btnSettings') && html.includes('settingsDialog') && html.includes('setupGateDialog') && html.includes('gateGeminiKey') && html.includes('/assets/atlas-icon.png'));
         const setGet = await fetch(`${base}/api/settings`);
         assert.strictEqual(setGet.status, 200);
         const setJson: any = await setGet.json();

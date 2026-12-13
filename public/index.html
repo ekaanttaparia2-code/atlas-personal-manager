@@ -297,6 +297,42 @@
     </form>
   </dialog>
 
+  <!-- Mandatory First-Run API Key Gate (BYOK) -->
+  <dialog id="setupGateDialog" class="settings-dialog" closedby="none" aria-labelledby="setupGateHeading">
+    <form id="setupGateForm" class="settings-shell">
+      <div class="settings-header">
+        <strong id="setupGateHeading" class="settings-title">Welcome to Atlas</strong>
+        <span class="settings-status-badge">Setup Required</span>
+      </div>
+
+      <div class="settings-body">
+        <p class="setup-intro">
+          Atlas runs 100% locally on your own free <strong>Google Gemini API key</strong>. Paste your key below to unlock chat, PDF timetable parsing, notes, and memory.
+        </p>
+
+        <div class="setup-steps">
+          <div>1. Open <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="btn-link">Google AI Studio</a> and click <strong>Create API key</strong>.</div>
+          <div>2. Paste your key below and press <strong>Continue</strong>.</div>
+        </div>
+
+        <label class="settings-field">
+          <span>Gemini API Key (Required)</span>
+          <input type="password" id="gateGeminiKey" required autocomplete="off" placeholder="AIza..." />
+        </label>
+
+        <label class="settings-field">
+          <span>Timezone</span>
+          <input type="text" id="gateTimezone" placeholder="Asia/Kolkata" />
+        </label>
+      </div>
+
+      <div class="settings-footer">
+        <span id="gateStatus" class="muted-meta">Saved privately on your computer</span>
+        <button type="submit" class="btn-accent">Save &amp; Unlock Atlas</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="/js/atlas.js" defer></script>
 </body>
 </html>
