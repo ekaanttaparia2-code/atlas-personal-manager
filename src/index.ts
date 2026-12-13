@@ -1,6 +1,6 @@
 import { pathToFileURL } from 'node:url';
 import * as path from 'node:path';
-import { loadConfig, getProjectRoot, getProviderStatus } from './config/env.ts';
+import { loadConfig, getProjectRoot, getWritableDataRoot, getProviderStatus } from './config/env.ts';
 import { MemoryAndNotesStore } from './core/stores/memoryStore.ts';
 import { ChatStore } from './core/stores/chatStore.ts';
 import { GoogleCalendarService } from './core/integrations/googleCalendarService.ts';
@@ -18,11 +18,12 @@ export interface StartedAtlasRuntime {
 
 export async function startAtlasApp(customPort?: number): Promise<StartedAtlasRuntime> {
   const root = getProjectRoot();
+  const dataRoot = getWritableDataRoot();
   const config = loadConfig();
   if (typeof customPort === 'number' && customPort >= 0) {
     config.port = customPort;
   }
-  const dataDir = path.join(root, 'data');
+  const dataDir = path.join(dataRoot, 'data');
   const publicDir = path.join(root, 'public');
 
   const memoryStore = new MemoryAndNotesStore({

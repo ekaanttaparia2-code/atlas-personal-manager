@@ -26,8 +26,20 @@ export interface ProviderStatus {
 }
 
 export function getProjectRoot(): string {
+  if (process.env.ATLAS_APP_ROOT?.trim()) {
+    return path.resolve(process.env.ATLAS_APP_ROOT.trim());
+  }
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
+  if (path.basename(currentDir) === 'dist') {
+    return path.resolve(currentDir, '..');
+  }
   return path.resolve(currentDir, '..', '..');
+}
+
+export function getWritableDataRoot(): string {
+  return process.env.ATLAS_DATA_DIR?.trim()
+    ? path.resolve(process.env.ATLAS_DATA_DIR.trim())
+    : getProjectRoot();
 }
 
 function isRealValue(val?: string): boolean {
@@ -44,8 +56,8 @@ function isRealValue(val?: string): boolean {
 }
 
 export function loadConfig(customEnvPath?: string): AtlasConfig {
-  const root = getProjectRoot();
-  const envPath = customEnvPath || path.join(root, '.env');
+  const dataRoot = getWritableDataRoot();
+  const envPath = customEnvPath || path.join(dataRoot, '.env');
   if (fs.existsSync(envPath) && typeof (process as any).loadEnvFile === 'function') {
     try {
       (process as any).loadEnvFile(envPath);
@@ -95,8 +107,9 @@ export function getProviderStatus(config: AtlasConfig): ProviderStatus {
  * Safely persists updated key=value pairs into `.env` while keeping existing lines and comments intact.
  */
 export function saveEnvSettings(updates: Record<string, string>, customEnvPath?: string): void {
-  const root = getProjectRoot();
-  const envPath = customEnvPath || path.join(root, '.env');
+  const dataRoot = getWritableDataRoot();
+  const envPath = customEnvPath || path.join(dataRoot, '.env');
+  fs.mkdirSync(path.dirname(envPath), { recursive: true });
   const lines = fs.existsSync(envPath)
     ? fs.readFileSync(envPath, 'utf-8').split(/\r?\n/)
     : ['# Atlas Personal Manager v2 Configuration'];

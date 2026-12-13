@@ -24,6 +24,9 @@ function startupShortcutPath() {
 }
 
 function syncStartupShortcut(enabled) {
+  const bgArgs = app.isPackaged
+    ? '--background'
+    : `"${path.join(ROOT_DIR, 'electron', 'main.cjs')}" --background`;
   if (process.platform === 'win32') {
     const linkPath = startupShortcutPath();
     if (linkPath) {
@@ -31,7 +34,7 @@ function syncStartupShortcut(enabled) {
         if (enabled) {
           shell.writeShortcutLink(linkPath, 'create', {
             target: process.execPath,
-            args: `"${path.join(ROOT_DIR, 'electron', 'main.cjs')}" --background`,
+            args: bgArgs,
             cwd: ROOT_DIR,
             icon: ICON_ICO,
             iconIndex: 0,
@@ -48,7 +51,7 @@ function syncStartupShortcut(enabled) {
     app.setLoginItemSettings({
       openAtLogin: enabled,
       path: process.execPath,
-      args: [path.join(ROOT_DIR, 'electron', 'main.cjs'), '--background']
+      args: app.isPackaged ? ['--background'] : [path.join(ROOT_DIR, 'electron', 'main.cjs'), '--background']
     });
   } catch {}
 }
@@ -58,13 +61,13 @@ function loadDesktopPrefs() {
     if (fs.existsSync(prefsPath())) {
       const parsed = JSON.parse(fs.readFileSync(prefsPath(), 'utf-8'));
       return {
-        openAtLogin: parsed.openAtLogin !== false,
+        openAtLogin: Boolean(parsed.openAtLogin),
         minimizeToTray: parsed.minimizeToTray !== false,
         shortcut: activeShortcut
       };
     }
   } catch {}
-  return { openAtLogin: true, minimizeToTray: true, shortcut: activeShortcut };
+  return { openAtLogin: false, minimizeToTray: true, shortcut: activeShortcut };
 }
 
 function saveDesktopPrefs(prefs) {
@@ -92,7 +95,7 @@ function createDesktopShortcut() {
   const linkPath = path.join(desktopDir, 'Atlas.lnk');
   const ok = shell.writeShortcutLink(linkPath, 'create', {
     target: process.execPath,
-    args: `"${path.join(ROOT_DIR, 'electron', 'main.cjs')}"`,
+    args: app.isPackaged ? '' : `"${path.join(ROOT_DIR, 'electron', 'main.cjs')}"`,
     cwd: ROOT_DIR,
     icon: ICON_ICO,
     iconIndex: 0,
@@ -222,10 +225,28 @@ function createWindow(appUrl, showImmediately) {
 }
 
 async function bootBackend() {
-  const { tsImport } = await import('tsx/esm/api');
-  const entryUrl = pathToFileURL(path.join(ROOT_DIR, 'src', 'index.ts')).href;
-  const parentUrl = pathToFileURL(__filename).href;
-  const mod = await tsImport(entryUrl, parentUrl);
+  const dataRoot = app.isPackaged ? app.getPath('userData') : ROOT_DIR;
+  process.env.ATLAS_APP_ROOT = ROOT_DIR;
+  process.env.ATLAS_DATA_DIR = dataRoot;
+
+  fs.mkdirSync(dataRoot, { recursive: true });
+  const envFile = path.join(dataRoot, '.env');
+  const envExample = path.join(ROOT_DIR, '.env.example');
+  if (!fs.existsSync(envFile) && fs.existsSync(envExample)) {
+    try { fs.copyFileSync(envExample, envFile); } catch {}
+  }
+
+  const compiledEntry = path.join(ROOT_DIR, 'dist', 'server.mjs');
+  let mod;
+  if (fs.existsSync(compiledEntry)) {
+    mod = await import(pathToFileURL(compiledEntry).href);
+  } else {
+    const { tsImport } = await import('tsx/esm/api');
+    const entryUrl = pathToFileURL(path.join(ROOT_DIR, 'src', 'index.ts')).href;
+    const parentUrl = pathToFileURL(__filename).href;
+    mod = await tsImport(entryUrl, parentUrl);
+  }
+
   try {
     return await mod.startAtlasApp();
   } catch (err) {
